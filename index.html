@@ -36,12 +36,13 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 /* body: main pane + song rail on the right */
 .body{flex:1;min-height:0;display:flex}
 #view{flex:1;min-width:0;overflow-y:auto;padding:6px 14px var(--bottom) 16px}
-#rail{width:var(--rail);flex:none;overflow-y:auto;overflow-x:hidden;border-left:1px solid var(--line);padding:6px 0 var(--bottom);scrollbar-width:none;background:var(--railbg)}
+#rail{display:flex;align-items:flex-end;gap:4px;overflow-x:auto;overflow-y:hidden;padding:34px 40% 8px 40%;margin:0 -22px 0 -22px;scrollbar-width:none;min-height:120px;flex:none;-webkit-mask-image:linear-gradient(to right,transparent,#000 12%,#000 88%,transparent);mask-image:linear-gradient(to right,transparent,#000 12%,#000 88%,transparent)}
+#rail .rh{display:none}
 #rail::-webkit-scrollbar{display:none}
 .rh{font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);text-align:center;margin:4px 0 8px}
-.ri{display:flex;flex-direction:column;align-items:center;width:100%;padding:6px 4px;transform-origin:right center;transition:transform .12s ease-out;will-change:transform}
+.ri{display:flex;flex-direction:column;align-items:center;flex:none;width:72px;padding:4px 2px;transform-origin:bottom center;transition:transform .12s ease-out;will-change:transform}
 .ri .cv{width:52px;height:52px;border-radius:12px;font-size:20px}
-.ri span{display:block;width:76px;font-size:10px;line-height:1.2;color:var(--muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
+.ri span{display:block;width:70px;font-size:10px;line-height:1.2;color:var(--muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:4px}
 .ri.now .cv{box-shadow:0 0 0 2px var(--acc)}
 .ri.now span{color:var(--acct)}
 h1{font:800 28px/1.1 var(--display);margin:6px 0 14px}
@@ -131,10 +132,10 @@ details summary{cursor:pointer;color:var(--acct);font-size:14px;margin-top:8px}
 #full.drag{transition:none}
 #fart{transition:transform .25s ease,opacity .25s;touch-action:pan-y}
 #fart.drag{transition:none}
-#full{flex-direction:row;padding-right:0;overflow:hidden}
+#full{overflow:hidden}
 .fmain{flex:1;min-width:0;overflow-y:auto;display:flex;flex-direction:column;padding-right:12px;scrollbar-width:none}
 .fmain::-webkit-scrollbar{display:none}
-#full #rail{padding-bottom:24px;border-left:1px solid var(--line);background:transparent}
+
 @media (max-width:430px){#full .ctl .ib{width:42px;height:42px}#full .ctl .ib .ic{width:24px;height:24px}#full .ctl .bigp{width:66px!important;height:66px!important}#full .ctl .bigp .ic{width:30px!important;height:30px!important}}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 4px;flex:none}
 .hint{text-align:center;font-size:12px;color:var(--muted);margin:-8px 0 6px}
@@ -237,10 +238,10 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
     <button id="rep" class="ib tg" aria-pressed="false" aria-label="Repeat: off"></button>
   </div>
   <div class="lbl">Up next</div>
-  <div id="fnext"></div>
+  <div id="rail" aria-label="Up next"></div>
   <div class="lbl">Sleep timer</div>
   <div class="seg" id="sleep"></div>
-  </div><aside id="rail" aria-label="Up next list"></aside></section>
+  </div></section>
 <div class="scrim" id="scrim"></div>
 <div class="menu" id="menu" role="dialog" aria-label="Song options"></div>
 <div class="toast" id="toast" role="status"></div>
@@ -581,16 +582,16 @@ function renderRail(){
 }
 var hoverY=null;
 function magRail(){
- var r=$('#rail'),rb=r.getBoundingClientRect(),up=r.querySelector('.ri.up'),ub=up&&up.getBoundingClientRect(),cy=hoverY!=null?hoverY:ub?ub.top+ub.height/2:null,R=130;if(cy==null){r.querySelectorAll('.ri').forEach(function(el){el.style.transform='';});return;}
- r.querySelectorAll('.ri').forEach(function(el){var b=el.getBoundingClientRect(),d=Math.abs(b.top+b.height/2-cy),k=Math.max(0,1-d/R);el.style.transform='scale('+(1+0.32*k*k).toFixed(3)+')';});
+ var r=$('#rail'),rb=r.getBoundingClientRect(),up=r.querySelector('.ri.up'),ub=up&&up.getBoundingClientRect(),cy=hoverY!=null?hoverY:ub?ub.left+ub.width/2:null,R=150;if(cy==null){r.querySelectorAll('.ri').forEach(function(el){el.style.transform='';});return;}
+ r.querySelectorAll('.ri').forEach(function(el){var b=el.getBoundingClientRect(),d=Math.abs(b.left+b.width/2-cy),k=Math.max(0,1-d/R);el.style.transform='scale('+(1+0.45*k*k).toFixed(3)+')';el.style.margin='0 '+(14*k*k).toFixed(1)+'px';});
 }
 $('#rail').addEventListener('scroll',function(){requestAnimationFrame(magRail);},{passive:true});
-$('#rail').addEventListener('pointermove',function(e){if(e.pointerType==='mouse'){hoverY=e.clientY;requestAnimationFrame(magRail);}});
+$('#rail').addEventListener('pointermove',function(e){if(e.pointerType==='mouse'){hoverY=e.clientX;requestAnimationFrame(magRail);}});
 $('#rail').addEventListener('pointerleave',function(){hoverY=null;magRail();});
-var railT;$('#rail').addEventListener('touchstart',function(e){clearTimeout(railT);hoverY=e.touches[0].clientY;requestAnimationFrame(magRail);},{passive:true});
-$('#rail').addEventListener('touchmove',function(e){hoverY=e.touches[0].clientY;requestAnimationFrame(magRail);},{passive:true});
+var railT;$('#rail').addEventListener('touchstart',function(e){clearTimeout(railT);hoverY=e.touches[0].clientX;requestAnimationFrame(magRail);},{passive:true});
+$('#rail').addEventListener('touchmove',function(e){hoverY=e.touches[0].clientX;requestAnimationFrame(magRail);},{passive:true});
 $('#rail').addEventListener('touchend',function(){railT=setTimeout(function(){hoverY=null;magRail();},700);},{passive:true});
-function scrollRailToNow(){var el=$('#rail .ri.up')||$('#rail .ri.now');if(el){var r=$('#rail');r.scrollTo({top:el.offsetTop-r.clientHeight*0.42+el.offsetHeight/2,behavior:'smooth'});}}
+function scrollRailToNow(){var el=$('#rail .ri.up')||$('#rail .ri.now');if(el){var r=$('#rail');r.scrollTo({left:el.offsetLeft-r.clientWidth/2+el.offsetWidth/2,behavior:'smooth'});}}
 
 /* ---------- Mac-style dock ---------- */
 var DOCK={home:['home','Home',1],search:['search','Search',1],queue:['queue','Queue',1],library:['lib','Library',1]};
@@ -666,7 +667,6 @@ function paint(){
  $('#flike').setAttribute('aria-pressed',!!t.liked);$('#flike').innerHTML=svg('heart',!t.liked);
  ['#mcv','#fart'].forEach(function(sel){var el=$(sel);el.style.backgroundImage='';el.textContent=(t.title||'?').charAt(0).toUpperCase();artUrl(t).then(function(u){if(u&&cur()===t){el.style.backgroundImage='url('+u+')';el.textContent='';}});});
  var up=S.queue.slice(S.qi+1,S.qi+4);
- $('#fnext').innerHTML=up.length?up.map(function(id,k){var x=byId(id);return x?qrow(x,S.qi+1+k,false):'';}).join(''):'<p class="note">Nothing after this song.</p>';fillArt($('#fnext'));
  dockBadge();
 }
 function renderRows(){document.querySelectorAll('#view .row').forEach(function(r){var b=r.querySelector('.play[data-list]');if(!b)return;var id=(LISTS[b.dataset.list]||[])[+b.dataset.i];r.classList.toggle('now',id===S.queue[S.qi]);});}
