@@ -131,6 +131,11 @@ details summary{cursor:pointer;color:var(--acct);font-size:14px;margin-top:8px}
 #full.drag{transition:none}
 #fart{transition:transform .25s ease,opacity .25s;touch-action:pan-y}
 #fart.drag{transition:none}
+#full{flex-direction:row;padding-right:0;overflow:hidden}
+.fmain{flex:1;min-width:0;overflow-y:auto;display:flex;flex-direction:column;padding-right:12px;scrollbar-width:none}
+.fmain::-webkit-scrollbar{display:none}
+#full #rail{padding-bottom:24px;border-left:1px solid var(--line);background:transparent}
+@media (max-width:430px){#full .ctl .ib{width:42px;height:42px}#full .ctl .ib .ic{width:24px;height:24px}#full .ctl .bigp{width:66px!important;height:66px!important}#full .ctl .bigp .ic{width:30px!important;height:30px!important}}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 4px;flex:none}
 .hint{text-align:center;font-size:12px;color:var(--muted);margin:-8px 0 6px}
 #hello{font:inherit;text-align:left}
@@ -200,7 +205,6 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
 <header class="top"><div class="logo" aria-label="FLAB">FLAB</div><button class="ib" id="theme" style="margin-left:auto" aria-label="Theme"></button></header>
 <div class="body">
   <main id="view" tabindex="-1"></main>
-  <aside id="rail" aria-label="Song list"></aside>
 </div>
 <div class="bottom">
   <div id="mini" class="mini" hidden>
@@ -219,7 +223,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
   </nav>
 </div>
 <input id="pick" class="vh" type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.zip,application/zip" tabindex="-1" aria-hidden="true">
-<section id="full" class="sheet" role="dialog" aria-label="Now playing">
+<section id="full" class="sheet" role="dialog" aria-label="Now playing"><div class="fmain" id="fmain">
   <div class="grab" aria-hidden="true"></div><div class="fh"><button id="close" class="ib" aria-label="Close player"></button><span id="qname">Now playing</span><button id="fmenu" class="ib" aria-label="More options"></button></div>
   <div class="art" id="fart"></div><p class="hint">Swipe the cover to skip · swipe down to close</p>
   <div style="display:flex;align-items:center;gap:8px"><div style="flex:1;min-width:0"><div class="ftitle" id="ftitle"></div><button class="fart" id="fartist"></button></div><button id="flike" class="ib lk" aria-pressed="false" aria-label="Like this song"></button></div>
@@ -236,7 +240,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
   <div id="fnext"></div>
   <div class="lbl">Sleep timer</div>
   <div class="seg" id="sleep"></div>
-  </section>
+  </div><aside id="rail" aria-label="Up next list"></aside></section>
 <div class="scrim" id="scrim"></div>
 <div class="menu" id="menu" role="dialog" aria-label="Song options"></div>
 <div class="toast" id="toast" role="status"></div>
@@ -688,14 +692,14 @@ function tint(t){artColor(t).then(function(c){if(cur()!==t)return;var rgb=c.join
  sh.addEventListener('touchmove',function(e){if(!active)return;var p=e.touches[0];dx=p.clientX-sx;dy=p.clientY-sy;
   if(!ax){if(Math.abs(dx)<10&&Math.abs(dy)<10)return;ax=Math.abs(dx)>Math.abs(dy)?'x':'y';}
   if(ax==='x'&&onArt){e.preventDefault();art.classList.add('drag');art.style.transform='translateX('+dx+'px) rotate('+(dx/30)+'deg)';art.style.opacity=String(1-Math.min(.6,Math.abs(dx)/400));}
-  else if(ax==='y'&&dy>0&&sh.scrollTop<=0){e.preventDefault();sh.classList.add('drag');sh.style.transform='translateY('+dy+'px)';}
+  else if(ax==='y'&&dy>0&&$('#fmain').scrollTop<=0&&!e.target.closest('#rail')){e.preventDefault();sh.classList.add('drag');sh.style.transform='translateY('+dy+'px)';}
  },{passive:false});
  sh.addEventListener('touchend',function(){if(!active)return;active=false;
   if(ax==='x'&&onArt){art.classList.remove('drag');if(Math.abs(dx)>70){var dir=dx<0?1:-1;art.style.transform='translateX('+(dx<0?-120:120)+'%)';art.style.opacity='0';setTimeout(function(){art.classList.add('drag');art.style.transform='translateX('+(dx<0?60:-60)+'%)';requestAnimationFrame(function(){art.classList.remove('drag');art.style.transform='';art.style.opacity='';});if(dir>0)next();else{if(S.qi>0)playAt(S.qi-1,true);else au.currentTime=0;}},180);}else{art.style.transform='';art.style.opacity='';}}
   else if(ax==='y'){sh.classList.remove('drag');sh.style.transform='';if(dy>110)closeFull();}
  });
 })();
-function openFull(){$('#full').classList.add('open');$('#close').focus({preventScroll:true});}
+function openFull(){$('#full').classList.add('open');$('#close').focus({preventScroll:true});renderRail();setTimeout(function(){scrollRailToNow();magRail();},330);}
 function closeFull(){$('#full').classList.remove('open');}
 
 /* ---------- song menu ---------- */
