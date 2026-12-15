@@ -243,7 +243,7 @@ function getAll(store){if(MEM)return Promise.resolve(Array.from(MEM[store].value
 function get(store,k){if(MEM)return Promise.resolve(MEM[store].get(k));return new Promise(function(res,rej){var r=db.transaction(store).objectStore(store).get(k);r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};});}
 function putTrack(t){return tx(['tracks'],'readwrite',function(x){x.objectStore('tracks').put(t);});}
 
-var S={tracks:[],tab:'moods',q:'',queue:[],qi:-1,qname:'',shuffle:false,repeat:false,cap:+(localStorage.getItem('flab.cap')||2*GB),busy:false,log:''};
+var S={tracks:[],tab:'moods',q:'',queue:[],qi:-1,qname:'',shuffle:false,repeat:false,cap:(function(){var v=+localStorage.getItem('flab.cap');return v>0?v:Infinity;})(),quota:0,qused:0,persisted:null,busy:false,log:''};
 function used(){return S.tracks.reduce(function(a,t){return a+(t.size||0)+(t.artSize||0);},0);}
 function byId(id){for(var i=0;i<S.tracks.length;i++)if(S.tracks[i].id===id)return S.tracks[i];return null;}
 
@@ -358,7 +358,7 @@ function mimeFor(n){var x=(n.match(/\.([^.]+)$/)||['',''])[1].toLowerCase();retu
 /* ---------- import ---------- */
 function uid(){return 't'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);}
 async function addAudio(blob,name,report){
- if(used()+blob.size>S.cap){report.full++;return;}
+ if(used()+blob.size>S.cap||(S.quota&&S.qused+blob.size>S.quota*0.95)){report.full++;return;}S.qused+=blob.size;
  var dupe=S.tracks.some(function(t){return t.size===blob.size&&t.file===name.replace(/^.*\//,'');});
  if(dupe){report.dupe++;return;}
  if(!blob.type)blob=new Blob([blob],{type:mimeFor(name)});
@@ -380,7 +380,7 @@ async function importFiles(files){
    if(/\.zip$/i.test(f.name)||f.type==='application/zip'||f.type==='application/x-zip-compressed'){
     var es=(await zipEntries(f)).filter(function(e){return AUDIO_RE.test(e.name)&&!/(^|\/)(__MACOSX|\._)/.test(e.name);});
     for(var j=0;j<es.length;j++){setLog('Unzipping '+f.name+': '+(j+1)+' of '+es.length);
-     if(used()+es[j].usize>S.cap){report.full++;continue;}
+     if(used()+es[j].usize>S.cap||(S.quota&&S.qused+es[j].usize>S.quota*0.95)){report.full++;continue;}
      await addAudio(await zipExtract(f,es[j]),es[j].name,report);}
    }else if(AUDIO_RE.test(f.name)||/^audio\//.test(f.type)){n++;setLog('Adding '+(i+1)+' of '+list.length+': '+f.name);await addAudio(f,f.name,report);}
    else report.skipped++;
@@ -389,7 +389,7 @@ async function importFiles(files){
  S.busy=false;
  var msg='Added '+report.ok+' song'+(report.ok===1?'':'s')+(report.matched?' ('+report.matched+' matched to the mood list)':'')+'.';
  if(report.dupe)msg+='\n'+report.dupe+' already on your phone.';
- if(report.full)msg+='\n'+report.full+' skipped: the '+fmtB(S.cap)+' limit is full.';
+ if(report.full)msg+='\n'+report.full+' skipped: '+(isFinite(S.cap)?'the '+fmtB(S.cap)+' limit is full.':'your phone has no more room for FLAB.');
  if(report.bad)msg+='\n'+report.bad+' could not be read.';
  if(report.skipped)msg+='\n'+report.skipped+' were not audio files.';
  setLog(msg);render();
@@ -468,7 +468,7 @@ function qrow(t,i,isNow){
  (isNow?'':'<button class="ib" data-qup="'+i+'" aria-label="Move up">'+svg('up',1)+'</button><button class="ib" data-qrm="'+i+'" aria-label="Remove from queue">'+svg('x',1)+'</button>')+'</div>';
 }
 function viewLibrary(){
- var u=used(),pct=Math.min(100,u/S.cap*100),have={};S.tracks.forEach(function(t){if(t.catalogId)have[t.catalogId]=1;});
+ var u=used(),lim=isFinite(S.cap)?S.cap:(S.quota||0),pct=lim?Math.min(100,u/lim*100):0,have={};S.tracks.forEach(function(t){if(t.catalogId)have[t.catalogId]=1;});
  var miss=CAT.filter(function(c){return !have[c.id];});
  var h='<h1>Library</h1>';
  h+='<div class="btns"><button class="btn" data-pick="1">'+svg('add',1)+'Add songs</button>'+(S.tracks.length?'<button class="btn sec" data-shuffle="all">'+svg('shuffle',1)+'Shuffle all</button>':'')+'</div>';
@@ -476,8 +476,8 @@ function viewLibrary(){
  var lk=listFor('liked');
  if(lk.length)h+='<div class="lh"><h2>Liked</h2><span class="cnt">'+lk.length+'</span></div>'+listHTML('liked');
  if(S.tracks.length)h+='<div class="lh"><h2>All songs</h2><span class="cnt">'+S.tracks.length+'</span></div>'+listHTML('all');
- h+='<section class="card"><h2>Storage</h2><div class="bar"><i style="width:'+pct.toFixed(1)+'%"></i></div><div class="big2">'+fmtB(u)+' <span style="font:400 14px var(--body);color:var(--muted)">of '+fmtB(S.cap)+'</span></div>'+
- '<p class="note" style="margin-top:12px">Limit</p><div class="seg">'+[1,2,4,8].map(function(g){return '<button data-cap="'+g+'" aria-pressed="'+(S.cap===g*GB)+'">'+g+' GB</button>';}).join('')+'</div><p class="note" id="quota" style="margin-top:10px"></p></section>';
+ h+='<section class="card"><h2>Storage</h2><div class="bar"><i style="width:'+pct.toFixed(1)+'%"></i></div><div class="big2">'+fmtB(u)+' <span style="font:400 14px var(--body);color:var(--muted)">of '+(isFinite(S.cap)?fmtB(S.cap):S.quota?fmtB(S.quota)+' available':'your phone\'s space')+'</span></div><p class="note" style="margin-top:6px">'+S.tracks.length+(S.tracks.length===1?' song':' songs')+(S.quota?' · about '+Math.max(0,Math.floor((S.quota-S.qused)/(3.5*1048576))).toLocaleString()+' more fit at 128 kbps':'')+'</p>'+(S.persisted===false?'<p class="note warn">Open FLAB from your Home Screen icon so iPhone keeps your songs safe.</p>':S.persisted?'<p class="note">Your songs are protected from automatic cleanup.</p>':'')+
+ '<p class="note" style="margin-top:12px">Limit</p><div class="seg">'+[2,4,8,16].map(function(g){return '<button data-cap="'+g+'" aria-pressed="'+(S.cap===g*GB)+'">'+g+' GB</button>';}).join('')+'<button data-cap="0" aria-pressed="'+!isFinite(S.cap)+'">No limit</button>'+'</div><p class="note" id="quota" style="margin-top:10px"></p></section>';
  h+='<section class="card"><h2>Mood list</h2><p class="note" style="margin-top:6px">'+(CAT.length-miss.length)+' of '+CAT.length+' songs from the FLAB mood list are on this phone.</p><details><summary>Show the '+miss.length+' still to add</summary>'+
  miss.map(function(c){return '<div class="row miss"><div class="play" style="cursor:default"><div class="meta"><div class="ti">'+esc(c.title)+'</div><div class="ar">'+esc(c.artist)+' · '+esc(c.album)+' · '+c.year+'</div></div></div></div>';}).join('')+'</details></section>';
  return h;
@@ -487,7 +487,7 @@ function render(){
  v.innerHTML=S.tab==='home'?viewHome():S.tab==='search'?viewSearch():S.tab==='queue'?viewQueue():viewLibrary();
  document.querySelectorAll('.dk[data-tab]').forEach(function(b){b.setAttribute('aria-current',b.dataset.tab===S.tab?'page':'false');});
  fillArt(v);v.scrollTop=st;renderRail();dockBadge();
- if(S.tab==='library'&&navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(function(e){var q=$('#quota');if(q&&e.quota)q.textContent='This phone lets FLAB use up to '+fmtB(e.quota)+'.';});
+ if(S.tab==='library'&&navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(function(e){var ch=e.quota&&Math.abs((e.quota||0)-S.quota)>1048576;S.quota=e.quota||0;S.qused=e.usage||0;var q=$('#quota');if(q&&e.quota)q.textContent='Your iPhone lets FLAB use up to '+fmtB(e.quota)+', depending on free space. Free up space on your phone to fit more.';if(ch)render();});
 }
 function setTab(t){S.tab=t;$('#view').scrollTop=0;render();if(t==='search'){var q=$('#q');if(q&&!S.q)setTimeout(function(){q.focus();},50);}}
 
@@ -622,7 +622,7 @@ document.addEventListener('click',function(e){
  if(b.dataset.qrm!=null){S.queue.splice(+b.dataset.qrm,1);render();paint();return;}
  if(b.id==='qclear'){S.queue=S.queue.slice(0,S.qi+1);render();paint();return;}
  if(b.id==='npcard'){openFull();return;}
- if(b.dataset.cap){var c=+b.dataset.cap*GB;if(c<used()){toast('You already have more than that stored');return;}S.cap=c;localStorage.setItem('flab.cap',c);render();return;}
+ if(b.dataset.cap){var c=+b.dataset.cap?+b.dataset.cap*GB:Infinity;if(c<used()){toast('You already have more than that stored');return;}S.cap=c;try{localStorage.setItem('flab.cap',isFinite(c)?c:0);}catch(e){}render();return;}
  if(b.dataset.tag){var t=cur();if(!t)return;var m=b.dataset.tag,k=t.moods.indexOf(m);if(k>=0)t.moods.splice(k,1);else t.moods.push(m);putTrack(t);paint();if(S.tab==='home')render();return;}
  if(b.dataset.sleep){var v=b.dataset.sleep;if(v==='off')S.sleep=null;else if(v==='end')S.sleep='end';else{S.sleepPick=+v;S.sleep=Date.now()+v*60000;}paint();toast(v==='off'?'Sleep timer off':v==='end'?'Stops after this song':'Pauses in '+(v==60?'1 hour':v+' minutes'));return;}
 });
@@ -654,7 +654,7 @@ window.addEventListener('resize',magRail);
 $('#app').addEventListener('scroll',function(){if($('#app').scrollTop)$('#app').scrollTop=0;});
 
 /* ---------- start ---------- */
-function boot(ts){S.tracks=ts||[];render();paint();}
+function boot(ts){S.tracks=ts||[];render();paint();try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(function(p){return p||navigator.storage.persist();}).then(function(p){S.persisted=!!p;if(S.tab==='library')render();});if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(function(e){S.quota=e.quota||0;S.qused=e.usage||0;});}catch(e){}}
 function memMode(){MEM={tracks:new Map(),audio:new Map(),art:new Map()};S.temp=true;boot([]);}
 try{openDB().then(getAll.bind(null,'tracks')).then(boot).catch(memMode);}catch(e){memMode();}
 if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});
