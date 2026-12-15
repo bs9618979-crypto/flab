@@ -426,7 +426,7 @@ async function importFiles(files){
   }catch(e){report.bad++;setLog('Could not add '+f.name+': '+(e&&e.message||e));}
  }
  S.busy=false;
- var msg='Added '+report.ok+' song'+(report.ok===1?'':'s')++'.';
+ var msg='Added '+report.ok+' song'+(report.ok===1?'':'s')+'.';
  if(report.dupe)msg+='\n'+report.dupe+' already on your phone.';
  if(report.full)msg+='\n'+report.full+' skipped: '+(isFinite(S.cap)?'the '+fmtB(S.cap)+' limit is full.':'your phone has no more room for FLAB.');
  if(report.bad)msg+='\n'+report.bad+' could not be read.';
