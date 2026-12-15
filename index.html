@@ -137,6 +137,14 @@ details summary{cursor:pointer;color:var(--acct);font-size:14px;margin-top:8px}
 .fmain::-webkit-scrollbar{display:none}
 
 @media (max-width:430px){#full .ctl .ib{width:42px;height:42px}#full .ctl .ib .ic{width:24px;height:24px}#full .ctl .bigp{width:66px!important;height:66px!important}#full .ctl .bigp .ic{width:30px!important;height:30px!important}}
+.eqtop{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.sw{position:relative;width:50px;height:30px;border-radius:15px;background:var(--surface2);border:1px solid var(--line);flex:none;transition:background .2s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:var(--text);transition:transform .2s}
+.sw[aria-checked=true]{background:var(--acc);border-color:var(--acc)}.sw[aria-checked=true]::after{transform:translateX(20px);background:#fff}
+.eqb{display:grid;grid-template-columns:76px minmax(0,1fr) 52px;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
+.eqb input{margin:0}.eqb output{text-align:right;font-variant-numeric:tabular-nums;color:var(--text)}
+#eq.off .eqb{opacity:.45}
+#eq .seg{margin:0 0 10px}
 .grab{width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto 4px;flex:none}
 .hint{text-align:center;font-size:12px;color:var(--muted);margin:-8px 0 6px}
 #hello{font:inherit;text-align:left}
@@ -241,6 +249,8 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;heigh
   <div id="rail" aria-label="Up next"></div>
   <div class="lbl">Sleep timer</div>
   <div class="seg" id="sleep"></div>
+  <div class="lbl">Equalizer</div>
+  <div id="eq"></div>
   </div></section>
 <div class="scrim" id="scrim"></div>
 <div class="menu" id="menu" role="dialog" aria-label="Song options"></div>
@@ -652,7 +662,43 @@ function setRemote(){if(!('mediaSession' in navigator))return;var ms=navigator.m
  mh('play',function(){au.play();});mh('pause',function(){au.pause();});
  mh('previoustrack',function(){if(S.qi>0)playAt(S.qi-1,true);else au.currentTime=0;});mh('nexttrack',next);
  mh('seekto',function(d){if(d&&isFinite(d.seekTime))au.currentTime=d.seekTime;});}
-setRemote();au.addEventListener('playing',setRemote);au.addEventListener('loadedmetadata',setRemote);
+setRemote();au.addEventListener('playing',setRemote);
+/* ---------- equalizer (Web Audio, built only once it is switched on) ---------- */
+var EQF=[[60,'lowshelf','Bass'],[230,'peaking','Low mid'],[910,'peaking','Mid'],[3600,'peaking','Presence'],[14000,'highshelf','Treble']];
+var EQP=[['Flat',[0,0,0,0,0]],['Bass boost',[8,4,0,0,0]],['Treble boost',[0,0,0,3,7]],['Vocal',[-2,0,3,4,1]],['Bhangra',[6,2,-1,2,5]],['Late night',[3,1,0,-2,-4]]];
+var EQ={on:false,g:[0,0,0,0,0],p:'Flat'};try{var _e=JSON.parse(localStorage.getItem('flab.eq')||'null');if(_e&&_e.g&&_e.g.length===5)EQ=_e;}catch(e){}
+var actx=null,eqN=[],preN=null;window.__eq=function(){return actx?[actx.state,eqN.map(function(b){return b.gain.value;})]:null;};
+function saveEq(){try{localStorage.setItem('flab.eq',JSON.stringify(EQ));}catch(e){}}
+function eqGraph(){
+ if(actx)return true;
+ var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return false;
+ try{actx=new AC();var src=actx.createMediaElementSource(au);preN=actx.createGain();var node=src;node.connect(preN);node=preN;
+  eqN=EQF.map(function(f){var b=actx.createBiquadFilter();b.type=f[1];b.frequency.value=f[0];if(f[1]==='peaking')b.Q.value=1;node.connect(b);node=b;return b;});
+  node.connect(actx.destination);return true;}catch(e){actx=null;return false;}
+}
+function eqApply(){
+ if(!actx)return;var g=EQ.on?EQ.g:[0,0,0,0,0],mx=Math.max(0,Math.max.apply(null,g));
+ eqN.forEach(function(b,i){b.gain.setTargetAtTime(g[i],actx.currentTime,.03);});
+ preN.gain.setTargetAtTime(Math.pow(10,-mx*0.6/20),actx.currentTime,.03);
+ if(actx.state!=='running')actx.resume().catch(function(){});
+}
+function renderEq(){
+ var el=$('#eq');el.classList.toggle('off',!EQ.on);
+ el.innerHTML='<div class="eqtop"><button class="sw" id="eqsw" role="switch" aria-checked="'+EQ.on+'" aria-label="Equalizer"></button><span>'+(EQ.on?'On':'Off')+'</span></div>'+
+ '<div class="seg">'+EQP.map(function(p){return '<button data-eqp="'+p[0]+'" aria-pressed="'+(EQ.on&&EQ.p===p[0])+'">'+p[0]+'</button>';}).join('')+'</div>'+
+ EQF.map(function(f,i){return '<label class="eqb"><span>'+f[2]+'</span><input type="range" min="-12" max="12" step="1" value="'+EQ.g[i]+'" data-eqi="'+i+'" style="--p:'+((EQ.g[i]+12)/24*100)+'%"><output>'+(EQ.g[i]>0?'+':'')+EQ.g[i]+' dB</output></label>';}).join('')+
+ '<p class="note" style="margin-top:8px">On some iPhones the equalizer can pause music when the screen locks. If that happens, switch it off.</p>';
+}
+function eqOn(v){if(v&&!eqGraph()){toast('This phone can\'t use the equalizer');return;}EQ.on=v;saveEq();eqApply();renderEq();}
+$('#eq').addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;
+ if(b.id==='eqsw'){eqOn(!EQ.on);return;}
+ if(b.dataset.eqp){var p=EQP.filter(function(x){return x[0]===b.dataset.eqp;})[0];EQ.g=p[1].slice();EQ.p=p[0];if(!EQ.on)eqOn(true);else{saveEq();eqApply();renderEq();}}});
+$('#eq').addEventListener('input',function(e){var i=e.target.dataset.eqi;if(i==null)return;if(!EQ.on){eqOn(true);}var v=+e.target.value;EQ.g[+i]=v;EQ.p='Custom';e.target.style.setProperty('--p',((v+12)/24*100)+'%');e.target.nextElementSibling.textContent=(v>0?'+':'')+v+' dB';saveEq();eqApply();$('#eq .seg').querySelectorAll('button').forEach(function(x){x.setAttribute('aria-pressed','false');});});
+au.addEventListener('play',function(){if(actx&&actx.state!=='running')actx.resume().catch(function(){});});
+document.addEventListener('visibilitychange',function(){if(actx&&!document.hidden&&actx.state!=='running')actx.resume().catch(function(){});});
+renderEq();
+/* if it was on last time, rebuild the graph on the first tap (browsers need a tap to start audio) */
+if(EQ.on){EQ.on=false;var _eqWant=true;document.addEventListener('click',function once(ev){document.removeEventListener('click',once,true);if(ev.target.closest&&ev.target.closest('#eq'))return;if(_eqWant){_eqWant=false;eqOn(true);}},true);}au.addEventListener('loadedmetadata',setRemote);
 function paint(){
  var t=cur(),playing=!au.paused&&!!t;
  $('#mini').hidden=!t;
