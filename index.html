@@ -544,7 +544,7 @@ function viewLibrary(){
  if(lk.length)h+='<div class="lh"><h2>Liked</h2><span class="cnt">'+lk.length+'</span></div>'+listHTML('liked');
  if(S.tracks.length)h+='<div class="lh"><h2>All songs</h2><span class="cnt">'+S.tracks.length+'</span></div>'+listHTML('all');
  h+='<section class="card"><h2>Storage</h2><div class="bar"><i style="width:'+pct.toFixed(1)+'%"></i></div><div class="big2">'+fmtB(u)+' <span style="font:400 14px var(--body);color:var(--muted)">of '+(isFinite(S.cap)?fmtB(S.cap):S.quota?fmtB(S.quota)+' available':'your phone\'s space')+'</span></div><p class="note" style="margin-top:6px">'+S.tracks.length+(S.tracks.length===1?' song':' songs')+(S.quota?' · about '+Math.max(0,Math.floor((S.quota-S.qused)/(3.5*1048576))).toLocaleString()+' more fit':'')+'</p>'+(S.persisted===false?'<p class="note warn">Open FLAB from your Home Screen icon so iPhone keeps your songs safe.</p>':'')+
- '<p class="note" style="margin-top:12px">Limit</p><div class="seg">'+[2,4,8,16].map(function(g){return '<button data-cap="'+g+'" aria-pressed="'+(S.cap===g*GB)+'">'+g+' GB</button>';}).join('')+'<button data-cap="0" aria-pressed="'+!isFinite(S.cap)+'">No limit</button>'+'</div><p class="note" id="quota" style="margin-top:10px"></p></section>';
+ '<p class="note" style="margin-top:12px">Limit</p><div class="seg">'+[2,4,8,16].map(function(g){return '<button data-cap="'+g+'" aria-pressed="'+(S.cap===g*GB)+'">'+g+' GB</button>';}).join('')+'<button data-cap="0" aria-pressed="'+!isFinite(S.cap)+'">No limit</button>'+'</div><p class="note" id="quota" style="margin-top:10px"></p></section><p class="note" style="text-align:center;margin-top:18px">FLAB version '+BUILD+'</p>';
  return h;
 }
 function viewAlbum(){
@@ -835,7 +835,12 @@ $('#app').addEventListener('scroll',function(){if($('#app').scrollTop)$('#app').
 function boot(ts){S.tracks=ts||[];render();paint();try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persisted().then(function(p){return p||navigator.storage.persist();}).then(function(p){S.persisted=!!p;if(S.tab==='library')render();});if(navigator.storage&&navigator.storage.estimate)navigator.storage.estimate().then(function(e){S.quota=e.quota||0;S.qused=e.usage||0;});}catch(e){}}
 function memMode(){MEM={tracks:new Map(),audio:new Map(),art:new Map()};S.temp=true;boot([]);}
 try{openDB().then(getAll.bind(null,'tracks')).then(boot).catch(memMode);}catch(e){memMode();}
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});
+var BUILD='202612152153';
+if('serviceWorker' in navigator&&location.protocol==='https:'){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(reg){reg.update();}).catch(function(){});
+ var reloading=false;navigator.serviceWorker.addEventListener('controllerchange',function(){if(reloading||!au.paused)return;reloading=true;location.reload();});}
+/* when FLAB comes back to the screen, check for a newer version and load it (never while a song is playing) */
+function checkUpdate(){if(location.protocol!=='https:'||!au.paused)return;fetch('index.html?v='+Date.now(),{cache:'no-store'}).then(function(r){return r.text();}).then(function(t){var m=t.match(/var BUILD='(\d+)'/);if(m&&m[1]!==BUILD)location.reload();}).catch(function(){});}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)checkUpdate();});setTimeout(checkUpdate,1500);
 window.__flab={S:S};
 })();
 </script>
