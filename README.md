@@ -10,4 +10,4 @@ A personal offline music player for iPhone. Add songs from the Files app, play t
 Songs stay on your phone. Nothing is uploaded.
 
 ## Visitor stats
-Open https://bs9618979-crypto.github.io/flab/stats.html to see how many people have opened FLAB (counting started 19 Dec 2026).
+Open https://bs9618979-crypto.github.io/flab/stats.html to see how many people have opened FLAB (counting started 23 Dec 2026).
